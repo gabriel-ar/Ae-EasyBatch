@@ -103,17 +103,15 @@ test.describe('Reset and load template', async () => {
         expect(appElement, 'has header_tabs element').toBeTruthy();
     });
 
-    test('should reset the settings to default', async () => {
+    test('should clear the project settings to default', async () => {
         // Click the Settings tab
         await con.GoToTab('Settings');
 
-        // Click the "Reset to Default" button
-        const resetButton = await page.waitForSelector('main.settings button::-p-text(Reset Settings)',         { timeout: 5000 });
-        expect(resetButton, 'has Reset to Default button').toBeTruthy();
-        await resetButton!.tap();
+        const clear_button = await page.waitForSelector('main.settings button::-p-text(Clear Project Settings)', { timeout: 5000 });
+        expect(clear_button, 'has Clear Project Settings button').toBeTruthy();
+        await clear_button!.tap();
 
-        // ResetSettings() calls setTimeout(() => window.location.reload(), 1000)
-        // Wait for the reload to fire, then for the new context to be ready.
+        // ClearProjectSettings() starts the app startup sequence again.
         await new Promise(r => setTimeout(r, 1500));
         await con.WaitForPageContext();
     });

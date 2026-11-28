@@ -5,6 +5,7 @@ export interface SecretStore {
   Get(key: string): Promise<string | null>;
   Set(key: string, value: string): Promise<void>;
   Delete(key: string): Promise<void>;
+  DeleteAll(): Promise<void>;
 }
 
 /**Returns null on platforms where an OS secret store has not been implemented.*/
@@ -69,20 +70,23 @@ class NativeSecretStore implements SecretStore {
     private readonly adapter?: Pick<CSAdapter, "Eval" | "GetSystemPath">,
   ) {}
 
-  private Validate(key: string): void {
+  private Validate(key?: string): void {
     const identifier = /^[a-zA-Z0-9._:/@-]{1,256}$/;
-    if (!identifier.test(this.service) || !identifier.test(key)) throw new SecretStoreError("invalid-input");
+    if (!identifier.test(this.service) || (key !== undefined && !identifier.test(key))) {
+      throw new SecretStoreError("invalid-input");
+    }
   }
 
-  private async Run(action: "get" | "set" | "delete", key: string, value?: string): Promise<SecretStoreResult> {
+  private async Run(action: "get" | "set" | "delete" | "delete-all", key?: string, value?: string): Promise<SecretStoreResult> {
     const { platform, not_found } = this.profile;
+    if (action !== "delete-all" && key === undefined) throw new SecretStoreError("invalid-input");
     this.Validate(key);
     if (cep_node.require("os").platform() !== platform) throw new SecretStoreError("unsupported");
     const adapter = this.adapter ?? new CSAdapter();
     let response: unknown;
     try {
       const raw = await adapter.Eval("SecretStoreRequest", adapter.GetSystemPath(CSAdapter.SystemPath.EXTENSION),
-        JSON.stringify({ action, service: this.service, key, ...(value === undefined ? {} : { value }) }));
+        JSON.stringify({ action, service: this.service, key: key ?? "", ...(value === undefined ? {} : { value }) }));
       response = JSON.parse(raw);
     } catch {
       //Bridge errors may echo arguments; never forward them to UI or logs.
@@ -120,6 +124,10 @@ class NativeSecretStore implements SecretStore {
 
   async Delete(key: string): Promise<void> {
     await this.Run("delete", key);
+  }
+
+  async DeleteAll(): Promise<void> {
+    await this.Run("delete-all");
   }
 }
 

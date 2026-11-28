@@ -7,9 +7,13 @@
   type AppSettings = typeof SettingsHelper.DefaultProjSettings;
 
   let {
-    ResetSettings: ResetSettings,
+    ClearProjectSettings: ClearProjectSettings,
+    ClearLocalStorage: ClearLocalStorage,
+    ClearGoogleTokens: ClearGoogleTokens,
   }: {
-    ResetSettings?: () => Promise<void>;
+    ClearProjectSettings?: () => Promise<void>;
+    ClearLocalStorage?: () => void;
+    ClearGoogleTokens?: () => Promise<void>;
   }= $props();
 
   function SaveJSON() {
@@ -38,7 +42,7 @@
         Object.assign(s.proj, SettingsHelper.LoadProjectData(loaded));
       }
       
-      if (ResetSettings !== undefined) ResetSettings();
+      if (ClearProjectSettings !== undefined) ClearProjectSettings();
     });
   }
 
@@ -100,7 +104,17 @@
   <div class="row">
     <button onclick={LoadJSON}>Load Config as JSON</button>
     <button onclick={SaveJSON}>Save Config as JSON</button>
-    <button onclick={ResetSettings}>Reset Settings</button>
+  </div>
+  <div class="row utility_actions">
+    <button
+      title="Restore this project's EasyBatch settings and data to defaults."
+      onclick={ClearProjectSettings}>Clear Project Settings</button>
+    <button
+      title="Remove recent sources, saved patterns, render progress, and other browser-stored data."
+      onclick={ClearLocalStorage}>Clear Local Storage</button>
+    <button
+      title="Delete saved Google Sheets credentials; reconnect to Google Sheets afterward."
+      onclick={ClearGoogleTokens}>Clear Credentials</button>
   </div>
 </main>
 
@@ -121,6 +135,12 @@
 
   .settings .row {
     margin: 2px 0 8px 0;
+  }
+
+  .settings .utility_actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
 
   .settings .row > label {

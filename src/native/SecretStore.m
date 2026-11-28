@@ -21,16 +21,17 @@ static NSDictionary *Run(NSDictionary *request) {
   NSString *service = request[@"service"];
   NSString *key = request[@"key"];
   NSString *action = request[@"action"];
-  if (!ValidIdentifier(service) || !ValidIdentifier(key) || ![action isKindOfClass:[NSString class]] ||
-    ![@[@"get", @"set", @"delete"] containsObject:action]) return @{ @"status": @(errSecParam) };
+  BOOL delete_all = [action isKindOfClass:[NSString class]] && [action isEqualToString:@"delete-all"];
+  if (!ValidIdentifier(service) || (!delete_all && !ValidIdentifier(key)) || ![action isKindOfClass:[NSString class]] ||
+    ![@[@"get", @"set", @"delete", @"delete-all"] containsObject:action]) return @{ @"status": @(errSecParam) };
 
   //Use macOS's default file-based Keychain, whose default ACL trusts the creating host app.
   //The data-protection Keychain uses host entitlements that an extension cannot provision.
   NSMutableDictionary *query = [@{
     (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
     (__bridge id)kSecAttrService: service,
-    (__bridge id)kSecAttrAccount: key,
   } mutableCopy];
+  if (!delete_all) query[(__bridge id)kSecAttrAccount] = key;
   OSStatus status;
   NSString *value = nil;
 

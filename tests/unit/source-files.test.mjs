@@ -533,6 +533,24 @@ test("recent sources are persisted, ordered, deduplicated and limited to ten", (
   assert.equal(LocalSettings.LoadRecentSources()[0].name, "Renamed");
 });
 
+test("clearing local settings removes all browser local storage data", () => {
+  const store = new Map([
+    ["easybatch.recentSources", "[]"],
+    ["easybatch.savePatternPresets", "[]"],
+    ["easybatch.renderProgress", "{}"],
+    ["other.localData", "value"],
+  ]);
+  globalThis.localStorage = {
+    clear: () => store.clear(),
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+  };
+
+  LocalSettings.Clear();
+
+  assert.equal(store.size, 0);
+});
+
 test("local recent sources retain validation, platform deduplication and storage errors", () => {
   const store = new Map();
   const require = createRequire(import.meta.url);

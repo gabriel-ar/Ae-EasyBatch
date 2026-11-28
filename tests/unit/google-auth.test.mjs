@@ -51,6 +51,7 @@ function Harness() {
     Get: async (key) => { calls.push(["get", key]); return saved.get(key) ?? null; },
     Set: async (key, value) => { calls.push(["set", key]); saved.set(key, value); },
     Delete: async (key) => { calls.push(["delete", key]); saved.delete(key); },
+    DeleteAll: async () => { calls.push(["delete-all"]); saved.clear(); },
   };
   state.csa.OpenURLInDefaultBrowser = (url) => {
     const authorization = new URL(url);
@@ -89,6 +90,42 @@ test("authorization requests offline access and stores refresh tokens outside pr
   assert.equal(h.browser.length, 1);
   assert.deepEqual(h.calls, [["set", key("sheet_A")]]);
   assert.doesNotMatch(JSON.stringify(logs), /private-access|private-refresh|test-code|test-client-secret/);
+});
+
+test("clearing credentials removes saved tokens and cached access tokens", async () => {
+  const h = Harness();
+  await h.client.Pick();
+  assert.equal(h.saved.size, 1);
+
+  await h.client.ClearCredentials();
+
+  assert.equal(h.saved.size, 0);
+  assert.deepEqual(h.calls.at(-1), ["delete-all"]);
+  await h.client.Metadata("sheet_A");
+  assert.equal(h.browser.length, 2);
+});
+
+test("clearing credentials waits for an in-flight token write before deleting the store", async () => {
+  const h = Harness();
+  let start_write;
+  let finish_write;
+  const write_started = new Promise((resolve) => { start_write = resolve; });
+  const write_pending = new Promise((resolve) => { finish_write = resolve; });
+  h.store.Set = async (key, value) => {
+    h.calls.push(["set", key]);
+    start_write();
+    await write_pending;
+    h.saved.set(key, value);
+  };
+
+  const pick = h.client.Pick();
+  await write_started;
+  const clear = h.client.ClearCredentials();
+  finish_write();
+
+  await assert.rejects(pick, /Google authorization was cancelled/);
+  await clear;
+  assert.equal(h.saved.size, 0);
 });
 
 test("a fresh client refreshes from Keychain and caches access without reopening the browser", async () => {

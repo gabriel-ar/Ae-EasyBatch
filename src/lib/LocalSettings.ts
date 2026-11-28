@@ -18,6 +18,10 @@ const render_progress_key = "easybatch.renderProgress";
 
 /**Settings kept on this computer (browser storage) instead of in the project, shared by every project.*/
 export class LocalSettings {
+  static Clear(): void {
+    localStorage.clear();
+  }
+
   static LoadRenderProgress(): RenderProgress | null {
     const stored = localStorage.getItem(render_progress_key);
     if (!stored) return null;

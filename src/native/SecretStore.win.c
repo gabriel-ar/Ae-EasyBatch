@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <wchar.h>
 
 //ExtendScript's direct-access ABI. Its integers are 32-bit, which makes this 16 bytes on 64-bit Windows.
 typedef struct {
@@ -60,7 +61,49 @@ static char *BuildResponse(DWORD status, const char *value, size_t value_length)
 }
 
 static char *Run(const char *action, const char *service, const char *key, const char *value) {
-  if (!ValidIdentifier(service) || !ValidIdentifier(key)) return BuildResponse(ERROR_INVALID_PARAMETER, NULL, 0);
+  BOOL delete_all = strcmp(action, "delete-all") == 0;
+  if (!ValidIdentifier(service) || (!delete_all && !ValidIdentifier(key))) {
+    return BuildResponse(ERROR_INVALID_PARAMETER, NULL, 0);
+  }
+
+  if (delete_all) {
+    wchar_t filter[kMaxIdentifier + 3];
+    wchar_t prefix[kMaxIdentifier + 2];
+    size_t service_length = strlen(service);
+    for (size_t i = 0; i < service_length; i++) {
+      filter[i] = (wchar_t)service[i];
+      prefix[i] = (wchar_t)service[i];
+    }
+    filter[service_length] = L'|';
+    filter[service_length + 1] = L'*';
+    filter[service_length + 2] = 0;
+    prefix[service_length] = L'|';
+    prefix[service_length + 1] = 0;
+
+    DWORD count = 0;
+    PCREDENTIALW *credentials = NULL;
+    if (!CredEnumerateW(filter, 0, &count, &credentials)) {
+      DWORD status = GetLastError();
+      return BuildResponse(status == ERROR_NOT_FOUND ? ERROR_SUCCESS : status, NULL, 0);
+    }
+
+    DWORD status = ERROR_SUCCESS;
+    size_t prefix_length = service_length + 1;
+    for (DWORD i = 0; i < count; i++) {
+      PCREDENTIALW credential = credentials[i];
+      if (credential->Type == CRED_TYPE_GENERIC && credential->TargetName &&
+        wcsncmp(credential->TargetName, prefix, prefix_length) == 0 &&
+        !CredDeleteW(credential->TargetName, CRED_TYPE_GENERIC, 0)) {
+        DWORD delete_status = GetLastError();
+        if (delete_status != ERROR_NOT_FOUND && status == ERROR_SUCCESS) status = delete_status;
+      }
+      if (credential->CredentialBlob) {
+        SecureZeroMemory(credential->CredentialBlob, credential->CredentialBlobSize);
+      }
+    }
+    if (credentials) CredFree(credentials);
+    return BuildResponse(status, NULL, 0);
+  }
 
   wchar_t target[kMaxIdentifier * 2 + 2];
   BuildTarget(service, key, target);

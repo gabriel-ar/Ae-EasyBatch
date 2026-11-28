@@ -61,6 +61,7 @@
   import DataImport, { type ImportResult, type ImportSaveResult } from "./ui/DataImport.svelte";
   import DataExport, { type ExportResult } from "./ui/DataExport.svelte";
   import { LocalSettings, type RecentSource } from "./lib/LocalSettings.ts";
+  import { google_sheets } from "./lib/GoogleSheets.ts";
   let ac = $state(new ActionCoordinator());
   let no_tmpls = $state(false);
   let not_ready = $state(true);
@@ -491,8 +492,8 @@
     });
   }
 
-  async function ResetSettings() {
-    l.debug("ResetSettings called");
+  async function ClearProjectSettings() {
+    l.debug("ClearProjectSettings called");
     let res = await SaveSettings("reset").catch((e) => {
       l.error("Failed to save settings after reset", e);
       return false;
@@ -505,6 +506,43 @@
 
     console.debug("Settings reset, reloading...");
     StartupSequence();
+  }
+
+  function ClearLocalStorage() {
+    if (out.dep_running || out.dep_busy) {
+      m_message?.Open("Stop the active Multi-Output render before clearing local storage.", "Cannot Clear Local Storage");
+      return;
+    }
+
+    try {
+      LocalSettings.Clear();
+      recent_sources = [];
+      RestoreDepRender(loaded_project_path);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      l.error("Failed to clear browser local storage", error);
+      m_message?.Open(
+        `Browser-stored data could not be cleared: ${EscapeHTML(detail)}`,
+        "Clear Local Storage Error",
+      );
+    }
+  }
+
+  async function ClearGoogleTokens() {
+    try {
+      await google_sheets.ClearCredentials();
+      m_message?.Open(
+        "Saved Google Sheets tokens were cleared. Reconnect to Google Sheets the next time you import.",
+        "Google Tokens Cleared",
+      );
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      l.error("Failed to clear saved Google tokens", error);
+      m_message?.Open(
+        `Saved Google tokens could not be cleared: ${EscapeHTML(detail)}`,
+        "Clear Google Tokens Error",
+      );
+    }
   }
 
   function GetRenderSettsTempls(): Promise<RenderSettsResults> {
@@ -1456,7 +1494,7 @@
   <TabOutput />
 {:else if active_tab == "settings"}
   <!-- SETTINGS -->
-  <TabSettings {ResetSettings} />
+  <TabSettings {ClearProjectSettings} {ClearLocalStorage} {ClearGoogleTokens} />
 {/if}
 
 {#if s.tmpl !== undefined && show_alt_src_modal}

@@ -135,6 +135,7 @@ function EncodeBase64Url(buffer: Buffer): string {
 export class GoogleSheetsClient {
   private access_tokens = new Map<string, { value: string; expires_at: number }>();
   private refreshes = new Map<string, Promise<void>>();
+  private credential_writes = new Set<Promise<void>>();
   private authorization_in_progress = false;
   private secret_store: SecretStore | null | undefined;
 
@@ -171,6 +172,24 @@ export class GoogleSheetsClient {
   CancelAuthorization(): void {
     this.authorization_version++;
     this.cancel_authorization?.();
+  }
+
+  async ClearCredentials(): Promise<void> {
+    this.CancelAuthorization();
+    this.access_tokens.clear();
+    this.refreshes.clear();
+    await Promise.allSettled(Array.from(this.credential_writes));
+    await this.Store()?.DeleteAll();
+  }
+
+  private async StoreRefreshToken(store: SecretStore, key: string, value: string): Promise<void> {
+    const write = store.Set(key, value);
+    this.credential_writes.add(write);
+    try {
+      await write;
+    } finally {
+      this.credential_writes.delete(write);
+    }
   }
 
   /**
@@ -306,7 +325,7 @@ export class GoogleSheetsClient {
       const store = this.Store();
       if (store && typeof tokens.refresh_token === "string" && tokens.refresh_token) {
         stage = "saving-credentials";
-        await store.Set(this.TokenKey(selected_file), tokens.refresh_token);
+        await this.StoreRefreshToken(store, this.TokenKey(selected_file), tokens.refresh_token);
       }
 
       if (version !== this.authorization_version) throw new Error("Google authorization was cancelled.");
@@ -357,7 +376,7 @@ export class GoogleSheetsClient {
     if (version !== this.authorization_version) throw new Error("Google authorization was cancelled.");
     const access_token = this.ParseAccessToken(tokens);
     if (typeof tokens.refresh_token === "string" && tokens.refresh_token) {
-      await store.Set(this.TokenKey(file_id), tokens.refresh_token);
+      await this.StoreRefreshToken(store, this.TokenKey(file_id), tokens.refresh_token);
     }
     if (version !== this.authorization_version) throw new Error("Google authorization was cancelled.");
     this.access_tokens.set(file_id, access_token);

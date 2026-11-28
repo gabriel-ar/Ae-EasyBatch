@@ -50,6 +50,16 @@ test("native storage sends JSON through the CEP bridge and preserves secret char
   }
 });
 
+test("delete-all clears entries for the configured native service on each platform", async () => {
+  for (const { platform, Store } of platforms) {
+    const h = Harness({ status: 0 }, platform, Store);
+    await h.store.DeleteAll();
+    assert.deepEqual(JSON.parse(h.calls[0][2]), {
+      action: "delete-all", service: "com.easybatch.test", key: "",
+    });
+  }
+});
+
 test("the shared factory selects the platform store without touching it and reports unimplemented platforms", () => {
   const mac = Harness();
   assert.ok(CreateSecretStore() instanceof MacSecretStore);
