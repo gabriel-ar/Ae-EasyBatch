@@ -19,6 +19,7 @@
   } from "radix-icons-svelte";
   import AddAfter from "../assets/AddAfter.svelte";
   import AddBefore from "../assets/AddBefore.svelte";
+  import Save from "../assets/Save.svelte";
   import type { RecentSource } from "../lib/LocalSettings.ts";
 
   const alt_label = cep_node.require("os").platform() === "darwin" ? "Option" : "Alt";
@@ -166,7 +167,7 @@
             data-tooltip="Save modified data to the currently opened file."
             data-tt-pos="right"
             data-tt-width="x-large"
-            ><Enter />Save Updates<span class="c_shortcut">{alt_label} + S</span></button>
+            ><Save />Save Updates<span class="c_shortcut">{alt_label} + S</span></button>
           <div class="c_divider"></div>
         {/if}
         <button
